@@ -1,0 +1,580 @@
+You are an expert full-stack developer and Replit code generator. Build a complete, production-quality Creza MVP repository that runs with npm run dev. Be exhaustive and generate all files, configurations and code required. Ensure everything works with Supabase for backend (Auth, Database, Storage). Keep the UI minimal, light, elegant, and responsive. Use React + TypeScript + Vite + TailwindCSS on the front end. Use @supabase/supabase-js for all server interactions.
+
+Important constraints (must obey exactly):
+
+Studio owners can signup / login using forms only (email + password). No Google or any 3rd-party OAuth providers.
+
+Users (creators) may book a studio without signup/login — they enter name, email, phone and booking date/time + hours.
+
+The site must be very light and minimal: only necessary features for MVP.
+
+Studio owners must have a dashboard to create/edit/delete studios and see bookings.
+
+Only registered studios (added by owners) should appear publicly.
+
+Use Supabase for DB, auth, storage. Do not put service_role key in client code.
+
+The repo must run locally (instructions included) and be deployable (Vercel/Replit).
+
+Deliverable requirements:
+
+A runnable repo (npm install -> npm run dev) containing all files and code.
+
+Clear README at repo root with setup instructions (Supabase setup, env vars, run & deploy).
+
+Tailwind configuration and minimal visual styling following instructions below.
+
+SQL migrations / SQL snippet file to run in Supabase SQL editor (create tables, indexes, RLS policies, helper function).
+
+All client code strongly typed (TypeScript) and well organized (components, pages, services).
+
+Small UI — responsive and accessible (aria labels, keyboard accessible).
+
+Include simple client-side image compression before uploads (to keep site light).
+
+Implement booking overlap check server-side (via SQL function) and client-side pre-check.
+
+Provide a small set of manual test cases in the README to confirm core flows (signup, add studio, public booking, overlap rejection).
+
+Add comments in code explaining important decisions and any security notes.
+
+Project skeleton (create these files & folders)
+/ (repo root)
+  README.md
+  package.json
+  tsconfig.json
+  vite.config.ts
+  tailwind.config.cjs
+  postcss.config.cjs
+  index.html
+  .env.example
+  /src
+    main.tsx
+    App.tsx
+    /assets
+      logo.svg
+    /styles
+      globals.css
+    /lib
+      supabase.ts
+      utils.ts
+      format.ts
+    /pages
+      Home.tsx
+      StudioPage.tsx
+      OwnerAuth.tsx
+      Dashboard.tsx
+      NotFound.tsx
+    /components
+      Navbar.tsx
+      StudioCard.tsx
+      StudioGrid.tsx
+      BookingForm.tsx
+      StudioForm.tsx
+      ImageUploader.tsx
+      ProtectedRoute.tsx
+      StudioCarousel.tsx
+      LoadingSpinner.tsx
+      Toast.tsx
+    /services
+      studioService.ts
+      bookingService.ts
+      ownerService.ts
+  /sql
+    create_schema.sql
+  /public
+    favicon.ico
+
+package.json (dependencies & scripts)
+
+Create package.json with at least the following dependencies and scripts:
+
+{
+  "name": "creza-mvp",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --ext .ts,.tsx",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.0.0",
+    "@supabase/supabase-js": "^2.0.0",
+    "react-hook-form": "^7.0.0",
+    "date-fns": "^2.0.0",
+    "browser-image-compression": "^2.0.0",
+    "clsx": "^1.2.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vite": "^4.0.0",
+    "postcss": "^8.0.0",
+    "autoprefixer": "^10.0.0",
+    "tailwindcss": "^3.0.0",
+    "eslint": "^8.0.0",
+    "prettier": "^2.0.0"
+  }
+}
+
+Tailwind & styling
+
+Use a light color palette: off-white background, soft pastel accent (example: #7DD3FC or #BDE8D6), neutral black/gray text.
+
+Font: use Inter or Poppins via Google Fonts in index.html.
+
+tailwind.config.cjs should include content paths and the color palette + font family extension.
+
+Example tailwind.config.cjs:
+
+module.exports = {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        creza: {
+          DEFAULT: '#7DD3FC',
+          accent: '#7DD3FC',
+          bg: '#F9FAFB'
+        }
+      },
+      fontFamily: {
+        sans: ['Inter', 'ui-sans-serif', 'system-ui']
+      }
+    }
+  },
+  plugins: []
+}
+
+
+Global CSS (src/styles/globals.css) should import Tailwind base/components/utilities and include small custom styles for the app container, buttons, and card shadows. Use loading="lazy" on images.
+
+Supabase setup (clear step-by-step for the README)
+
+Write explicit instructions in README for the developer to:
+
+Create a new Supabase project.
+
+Create a storage bucket named studio-images.
+
+For MVP: bucket can be public to simplify serving images. BUT prefer private + signed URLs — I will provide both options; for simplicity create the bucket as public and store public URLs.
+
+Run the SQL file /sql/create_schema.sql (contents below).
+
+In Supabase → Auth → Settings → enable Email auth & disable external OAuth providers (confirm).
+
+Add environment variables in Replit/Vercel/Local:
+
+VITE_SUPABASE_URL
+
+VITE_SUPABASE_ANON_KEY
+(Do NOT place the SERVICE_ROLE key in client code.)
+
+Optional: Set up email templates in Supabase for signup confirmation if desired.
+
+SQL schema + RLS policies (put into /sql/create_schema.sql)
+
+Provide a single SQL file that the developer should paste into Supabase SQL editor and run. This file must create tables, indexes, a helper availability function, and RLS policies.
+
+Important design decisions embedded in SQL:
+
+Timestamps stored as timestamptz (UTC). Client converts local times to UTC before insert.
+
+Bookings store start_ts and end_ts to make overlap checks simple.
+
+RLS: public select allowed only for studios with is_active = true. Owners can insert/update only their own studio rows. Bookings can be inserted by anyone (anonymous) but can be selected only by the owner of the studio.
+
+/sql/create_schema.sql:
+
+-- Enable extensions (if available)
+create extension if not exists "pgcrypto";
+
+-- STUDIOS table
+create table if not exists studios (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references auth.users(id) on delete cascade,
+  name text not null,
+  description text,
+  location text,
+  rate_per_hour numeric not null,
+  features text[] default '{}',
+  images text[] default '{}',
+  is_active boolean default true,
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_studios_owner on studios(owner_id);
+
+-- BOOKINGS table
+create table if not exists bookings (
+  id uuid primary key default gen_random_uuid(),
+  studio_id uuid references studios(id) on delete cascade,
+  user_name text not null,
+  user_email text not null,
+  user_phone text,
+  start_ts timestamptz not null,
+  end_ts timestamptz not null,
+  hours int not null,
+  status text default 'confirmed', -- MVP auto-confirm
+  created_at timestamptz default now()
+);
+
+create index if not exists idx_bookings_studio_start_end on bookings(studio_id, start_ts, end_ts);
+
+-- Helper function: checks if a time range is free for a given studio
+create or replace function is_studio_available(p_studio uuid, p_start timestamptz, p_end timestamptz)
+returns boolean language sql stable as $$
+  select not exists (
+    select 1 from bookings b
+    where b.studio_id = p_studio
+      and not (b.end_ts <= p_start or b.start_ts >= p_end)
+  );
+$$;
+
+-- ROW LEVEL SECURITY
+
+-- Enable RLS
+alter table studios enable row level security;
+alter table bookings enable row level security;
+
+-- STUDIOS policies
+-- public can select only active studios
+create policy "public_select_active_studios" on studios
+  for select using (is_active = true);
+
+-- allow authenticated users to insert studio rows where owner_id = auth.uid()
+create policy "owners_insert_studios" on studios
+  for insert with check (auth.uid() = owner_id) using (auth.uid() = owner_id);
+
+-- allow owners to update/delete their own rows
+create policy "owners_manage_studios" on studios
+  for update, delete using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
+
+-- allow owners to select their own rows (for dashboard)
+create policy "owners_select_their_studios" on studios
+  for select using (auth.uid() = owner_id);
+
+-- BOOKINGS policies
+-- allow anyone (anon included) to insert bookings
+create policy "public_insert_bookings" on bookings
+  for insert using (true);
+
+-- allow owners to select bookings that belong to their studios
+create policy "owners_select_bookings" on bookings
+  for select using (
+    exists (
+      select 1 from studios s where s.id = bookings.studio_id and s.owner_id = auth.uid()
+    )
+  );
+
+-- allow owners to update booking status for their studios (update)
+create policy "owners_update_bookings" on bookings
+  for update using (
+    exists (
+      select 1 from studios s where s.id = bookings.studio_id and s.owner_id = auth.uid()
+    )
+  ) with check (
+    exists (
+      select 1 from studios s where s.id = bookings.studio_id and s.owner_id = auth.uid()
+    )
+  );
+
+-- Note: We intentionally allow anyone to insert bookings. Reading/updating bookings is restricted to owners.
+
+Supabase storage
+
+Create a bucket studio-images.
+
+Put a small paragraph in README: for MVP, make bucket public so you can use getPublicUrl() for images. For production, recommend private bucket + signed URLs.
+
+File naming strategy: ownerId/{studioId}/{timestamp}-{originalFilename} to avoid collisions.
+
+Limit image size: disallow images > 5MB. On client compress images before upload using browser-image-compression.
+
+Core front-end logic (detailed instructions & code snippets to implement)
+
+Create a typed supabase client at src/lib/supabase.ts:
+
+import { createClient } from '@supabase/supabase-js';
+
+export const supabase = createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY
+);
+
+Services (implement in /src/services/*)
+
+studioService.ts
+
+getPublicStudios(filters?) → fetch studios where is_active = true and support pagination & optional filters (price range, location).
+
+getStudioById(id) → single studio with images.
+
+createStudio(ownerSession, studioData, imageFiles[]):
+
+Upload each image to studio-images bucket under path {ownerId}/{studioId}/{unique} (create studio record first with a temporary images array? Simpler: create studio row with empty images array, then upload images, get public URLs, update studio row images).
+
+Return created studio object.
+
+bookingService.ts
+
+checkAvailability(studioId, startISO, endISO):
+
+Option 1: call is_studio_available RPC (we created function) via supabase.rpc('is_studio_available', { p_studio: studioId, p_start: startISO, p_end: endISO })
+
+Option 2: query bookings table for conflicts (use .lt and .gt filters).
+
+createBooking(studioId, name, email, phone, startISO, hours):
+
+compute endISO = start + hours*3600000
+
+run availability check
+
+if available → insert into bookings table
+
+return booking success or friendly error if conflict
+
+ownerService.ts
+
+signupOwner(email, password) → use supabase.auth.signUp({ email, password}). After signUp, sign user in.
+
+loginOwner(email, password) → supabase.auth.signInWithPassword(...)
+
+logoutOwner() → supabase.auth.signOut()
+
+getOwnerStudios() → query studios (RLS will limit to owner rows)
+
+updateStudio, deleteStudio, toggleStudioActive.
+
+Overlap check (client + server)
+
+Client should call bookingService.checkAvailability() before submitting booking form and show immediate inline error if not available.
+
+Server (DB) side check: the is_studio_available SQL function prevents race conditions if used as authoritative guard. The client should call function via RPC before insert. Keep extra check: after RPC returns true, perform the insert — the RPC is check-only (no transaction), but race chance is small. For stricter correctness in high concurrency, wrap check+insert in a transaction (advanced). For MVP RPC + insert is acceptable.
+
+Example createBooking client pseudocode:
+
+async function createBooking(studioId, name, email, phone, date, time, hours) {
+  const start = combineDateAndTimeToISOString(date, time); // convert to UTC
+  const end = new Date(new Date(start).getTime() + hours*3600000).toISOString();
+
+  // 1. Check availability
+  const { data: available, error: rpcErr } = await supabase.rpc('is_studio_available', {
+    p_studio: studioId,
+    p_start: start,
+    p_end: end
+  });
+
+  if (rpcErr) throw rpcErr;
+  if (!available) {
+    return { ok: false, message: "Selected slot is already booked. Please choose another time." };
+  }
+
+  // 2. Insert booking
+  const { data, error } = await supabase.from('bookings').insert([{
+    studio_id: studioId,
+    user_name: name,
+    user_email: email,
+    user_phone: phone,
+    start_ts: start,
+    end_ts: end,
+    hours
+  }]);
+
+  if (error) return { ok: false, error };
+  return { ok: true, booking: data[0] };
+}
+
+Frontend pages & components (implementation details)
+
+Implement the following pages and components and wire them with React Router:
+
+Home.tsx
+
+Search bar (location text) and price filter slider.
+
+StudioGrid component that displays StudioCards.
+
+Each StudioCard shows hero image (lazy), name, location, hourly rate, and “Book Now” CTA that opens StudioPage.
+
+StudioPage.tsx
+
+Big StudioCarousel for images (desktop hero).
+
+Details section: name, description, location (link to Google Maps), features (chips), rate per hour.
+
+BookingForm component:
+
+Fields: Name, Email, Phone, Date (use native date input or react-datepicker), Start Time (time input), Hours (number select 1-12).
+
+On submit: run checkAvailability then createBooking.
+
+UX: show spinner while checking/creating, show success toast with booking summary (studio name, date, start time, hours).
+
+After success, optionally display booking id and an instruction to expect owner confirmation (for MVP we auto-confirm so just show success).
+
+OwnerAuth.tsx
+
+Tabs or routes for Signup and Login.
+
+Signup: collect email & password (password strength validation), then supabase.auth.signUp.
+
+After signup/login, redirect to /dashboard.
+
+Dashboard.tsx
+
+Protected route (use ProtectedRoute component).
+
+Two tabs: My Studios and Bookings.
+
+My Studios: show list of studios (cards) with edit/delete buttons. Add Studio button opens StudioForm in modal/page.
+
+StudioForm fields: Name, Description, Location, Rate per hour, Features (checkbox list or comma-separated tags), Images (multiple).
+
+On save:
+
+If new studio: create studio row with owner_id = auth.uid() (use supabase inserts). Then upload images to storage -> collect public URLs -> update studio images array.
+
+If edit: allow replacing images (delete any images from bucket if removed).
+
+Provide toggle to set is_active (visible/not visible to public).
+
+Bookings: list of bookings for this owner’s studios. Show studio name, user name, email, phone, start_ts (human formatted), hours, created_at. Allow owner to change booking status to cancelled or confirmed (update bookings table). These updates are allowed by RLS.
+
+ImageUploader.tsx
+
+Use browser-image-compression to compress images to a max of ~1MB (or limit resolution). Validate file size/type.
+
+Upload with supabase.storage.from('studio-images').upload(path, file, { contentType: ... }).
+
+Get public URL using .getPublicUrl(path).
+
+Return list of public URLs for storage in studios.images.
+
+ProtectedRoute.tsx
+
+Reads auth state from supabase.auth.getSession() or onAuthStateChange and only renders children if logged in.
+
+If not logged in, redirect to /owner-auth.
+
+Accessibility & UX
+
+All buttons have aria-label.
+
+Forms have labels and error messages.
+
+Large clickable areas for studio cards.
+
+Keyboard accessible modals and form controls.
+
+Implementation notes / important details for Replit to follow
+
+Use React Router v6 routes: /, /studio/:id, /owner-auth, /dashboard.
+
+Use client-side state sparingly (React Query is optional; for MVP use useEffect + fetch).
+
+Use react-hook-form for forms with validation.
+
+All date/time handling: on client, convert local date/time to UTC ISO (new Date(Date.UTC(...)) or construct ISO correctly) before sending to Supabase. Add a short helper combineLocalDateAndTimeToUTC(dateStr, timeStr) in src/lib/utils.ts.
+
+Use environment variables in .env (example file .env.example includes VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY).
+
+Protect sensitive operations: any server-only operation must not use SERVICE_ROLE key in frontend. If Replit needs server functions (optional) to send email notifications, instruct to use Replit secrets or serverless function with service_role key — but do not include service_role key in repo.
+
+Enable image lazy-loading and responsive srcset where possible.
+
+Keep bundle size small: limit external libraries. Use pure components for simple UI.
+
+Add helpful error boundaries: show user-friendly error messages and log technical error to console.
+
+README (must include)
+
+Quick project summary
+
+Step-by-step Supabase setup:
+
+Create project
+
+Create studio-images bucket (public)
+
+Run the SQL from /sql/create_schema.sql
+
+Copy VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env or Replit secrets
+
+How to run locally:
+
+npm install
+
+cp .env.example .env and fill variables
+
+npm run dev
+
+How to deploy:
+
+For Vercel: set env vars in Vercel dashboard and deploy.
+
+For Replit: add secrets and press run.
+
+Manual testcases to run (signup, add studio, public booking, attempt overlapping booking — expected rejection).
+
+Notes on security & next steps (private bucket & signed URLs, payments, calendar integration).
+
+Testing checklist (manual tests to add to README)
+
+Owner signup/login
+
+Sign up via form → redirected to dashboard → can add studio.
+
+Add studio
+
+Add name, description, images (upload), rate → studio appears in My Studios and is visible on Home if is_active=true.
+
+Public booking
+
+Visit studio page as anonymous user → fill booking form → submit → success message → booking appears in owner’s bookings list.
+
+Double booking prevention
+
+Attempt to create overlapping booking → client shows not available error (RPC returns false).
+
+Edit studio
+
+Owner updates description or price → changes appear on public page.
+
+Image upload
+
+Upload images larger than 5MB → client compresses and upload succeeds.
+
+Performance & production recommendations (short)
+
+Use private bucket + signed public URLs for production.
+
+Add server-side transactional booking logic if concurrency is expected.
+
+Add payments (Stripe) later to accept payments at booking.
+
+Hook up email/SMS notifications via serverless functions (with service_role key stored securely).
+
+Final instructions to Replit AI (exact generation commands)
+
+Generate all files specified in the project skeleton.
+
+Use TypeScript and Vite templates.
+
+Add strong inline comments on complex logic (auth, RLS, booking overlap).
+
+Ensure the app runs with npm run dev and that the README includes the exact steps for Supabase configuration and SQL import.
+
+When creating src code, prioritize clarity and minimal external dependencies.
+
+Use fetch/supabase-js for network calls, no custom servers unless essential.
+
+At the end of generation, run a local dev build check (npm run build) — ensure there are no build errors.
+
+Provide a short note at the top of the README about where to paste the SQL and confirm that RLS policies require Supabase Auth to be enabled.
+
+If anything in the generated project requires a secret (Supabase keys), place placeholders and populate .env.example. Do not embed service_role key anywhere in the client code.
