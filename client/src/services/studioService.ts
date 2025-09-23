@@ -276,7 +276,9 @@ export async function deleteStudioImages(imageUrls: string[]): Promise<void> {
   try {
     // Extract file paths from public URLs
     const filePaths = imageUrls.map(url => {
-      const bucketUrl = `${supabase.supabaseUrl}/storage/v1/object/public/studio-images/`;
+      // Get the Supabase URL from the client configuration
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const bucketUrl = `${supabaseUrl}/storage/v1/object/public/studio-images/`;
       return url.replace(bucketUrl, '');
     }).filter(path => path); // Filter out invalid paths
 

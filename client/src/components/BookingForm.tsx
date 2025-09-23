@@ -120,7 +120,7 @@ export default function BookingForm({ studio, onBookingSuccess }: BookingFormPro
         studio_id: studio.id,
         user_name: data.user_name.trim(),
         user_email: data.user_email.trim(),
-        user_phone: data.user_phone?.trim() || null,
+        user_phone: data.user_phone?.trim() || undefined,
         start_ts: startTs,
         end_ts: endTs,
         hours: data.hours,
